@@ -1,0 +1,19 @@
+#include <windows.h>
+#include "resource.h"
+
+IDB_PURPLE BITMAP "..\\LEContextMenuHandler\\Resources\\purple.bmp"
+IDB_GRAY BITMAP "..\\LEContextMenuHandler\\Resources\\Gray.bmp"
+IDB_BLUE BITMAP "..\\LEContextMenuHandler\\Resources\\Blue.bmp"
+IDB_YELLOW BITMAP "..\\LEContextMenuHandler\\Resources\\yellow.bmp"
+IDB_PURPLE_200 BITMAP "..\\LEContextMenuHandler\\Resources\\purple@200.bmp"
+IDB_GRAY_200 BITMAP "..\\LEContextMenuHandler\\Resources\\gray@200.bmp"
+IDB_BLUE_200 BITMAP "..\\LEContextMenuHandler\\Resources\\blue@200.bmp"
+IDB_YELLOW_200 BITMAP "..\\LEContextMenuHandler\\Resources\\yellow@200.bmp"
+
+STRINGTABLE
+BEGIN
+    IDS_RUN_DEFAULT "Run with Application Profile"
+    IDS_SUBMENU "Locale Emulator"
+    IDS_MANAGE_APP "Modify Application Profile"
+    IDS_MANAGE_ALL "Edit Global Profile List"
+END

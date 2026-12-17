@@ -1,40 +1,108 @@
 ﻿using Microsoft.Win32;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using System.IO;
 
 namespace LEInstaller
 {
-    class ShellExtensionManager
+    internal static class ShellExtensionManager
     {
-        private static string clsid = "{C52B9871-E5E9-41FD-B84D-C5ACADBEC7AE}";
-        private static string fileType = "*";
-        private static string friendlyName = "LocaleEmulator.LEContextMenuHandler Class";
-        private static string keyName = $@"Software\Classes\{fileType}\shellex\ContextMenuHandlers\{clsid}";
+        internal const string NativeDllName = "LEContextMenuHandlerNative.dll";
 
-        public static void RegisterShellExtContextMenuHandler(bool allUsers)
+        private const string ClassId = "{C52B9871-E5E9-41FD-B84D-C5ACADBEC7AE}";
+        private const string FriendlyName = "LocaleEmulator.LEContextMenuHandler Class";
+        private static readonly string ClassKeyName = $@"Software\Classes\CLSID\{ClassId}";
+        private static readonly string HandlerKeyName = $@"Software\Classes\*\shellex\ContextMenuHandlers\{ClassId}";
+        private const string ApprovedKeyName = @"Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved";
+
+        public static void RegisterShellExtContextMenuHandler(bool allUsers, string dllPath)
         {
-            var rootName = allUsers ? Registry.LocalMachine : Registry.CurrentUser;
+            if (string.IsNullOrWhiteSpace(dllPath))
+                throw new ArgumentException("The context-menu DLL path is required.", nameof(dllPath));
 
-            using (var key = rootName.CreateSubKey(keyName))
+            dllPath = Path.GetFullPath(dllPath);
+            if (!File.Exists(dllPath))
+                throw new FileNotFoundException("The native context-menu DLL was not found.", dllPath);
+
+            using (RegistryKey root = OpenRoot(allUsers))
             {
-                key?.SetValue(null, friendlyName);
+                using (RegistryKey classKey = root.CreateSubKey(ClassKeyName))
+                using (RegistryKey inProcessServer = root.CreateSubKey(ClassKeyName + @"\InprocServer32"))
+                using (RegistryKey handlerKey = root.CreateSubKey(HandlerKeyName))
+                {
+                    if (classKey == null || inProcessServer == null || handlerKey == null)
+                        throw new UnauthorizedAccessException("Unable to create the shell-extension registry keys.");
+
+                    classKey.SetValue(null, FriendlyName, RegistryValueKind.String);
+                    inProcessServer.SetValue(null, dllPath, RegistryValueKind.String);
+                    inProcessServer.SetValue("ThreadingModel", "Apartment", RegistryValueKind.String);
+                    handlerKey.SetValue(null, FriendlyName, RegistryValueKind.String);
+                }
+
+                if (allUsers)
+                {
+                    using (RegistryKey approvedKey = root.CreateSubKey(ApprovedKeyName))
+                    {
+                        if (approvedKey == null)
+                            throw new UnauthorizedAccessException("Unable to approve the shell extension.");
+                        approvedKey.SetValue(ClassId, FriendlyName, RegistryValueKind.String);
+                    }
+                }
             }
         }
 
         public static void UnregisterShellExtContextMenuHandler(bool allUsers)
         {
-            var rootName = allUsers ? Registry.LocalMachine : Registry.CurrentUser;
+            using (RegistryKey root = OpenRoot(allUsers))
+            {
+                DeleteSubKeyTreeIfPresent(root, HandlerKeyName);
+                DeleteSubKeyTreeIfPresent(root, ClassKeyName);
 
-            rootName.DeleteSubKeyTree(keyName);
+                if (allUsers)
+                {
+                    using (RegistryKey approvedKey = root.OpenSubKey(ApprovedKeyName, true))
+                    {
+                        approvedKey?.DeleteValue(ClassId, false);
+                    }
+                }
+            }
         }
 
         public static bool IsInstalled(bool allUsers)
         {
-            var rootName = allUsers ? Registry.LocalMachine : Registry.CurrentUser;
+            using (RegistryKey root = OpenRoot(allUsers))
+            using (RegistryKey classKey = root.OpenSubKey(ClassKeyName + @"\InprocServer32", false))
+            using (RegistryKey handlerKey = root.OpenSubKey(HandlerKeyName, false))
+            {
+                if (classKey == null || handlerKey == null)
+                    return false;
 
-            return rootName.OpenSubKey(keyName, false) != null;
+                string registeredPath = classKey.GetValue(null) as string;
+                string threadingModel = classKey.GetValue("ThreadingModel") as string;
+                return !string.IsNullOrWhiteSpace(registeredPath) &&
+                       string.Equals(Path.GetFileName(registeredPath), NativeDllName,
+                           StringComparison.OrdinalIgnoreCase) &&
+                       string.Equals(threadingModel, "Apartment", StringComparison.OrdinalIgnoreCase) &&
+                       File.Exists(registeredPath);
+            }
+        }
+
+        private static RegistryKey OpenRoot(bool allUsers)
+        {
+            RegistryHive hive = allUsers ? RegistryHive.LocalMachine : RegistryHive.CurrentUser;
+            RegistryView view = Environment.Is64BitOperatingSystem ? RegistryView.Registry64 : RegistryView.Registry32;
+            return RegistryKey.OpenBaseKey(hive, view);
+        }
+
+        private static void DeleteSubKeyTreeIfPresent(RegistryKey root, string path)
+        {
+            try
+            {
+                root.DeleteSubKeyTree(path);
+            }
+            catch (ArgumentException)
+            {
+                // The key is already absent.
+            }
         }
     }
 }

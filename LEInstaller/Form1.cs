@@ -31,7 +31,7 @@ namespace LEInstaller
             cmdMode = CmdMode;
         }
 
-        private void RunAsAdmin(string Arguments="")
+        private bool RunAsAdmin(string Arguments="")
         {
             var startup = new ProcessStartInfo();
             startup.WindowStyle = ProcessWindowStyle.Normal;
@@ -45,8 +45,7 @@ namespace LEInstaller
             {
                 using (var proc = Process.Start(startup))
                 {
-                    Environment.Exit(0);
-                    return;
+                    return proc != null;
                 }
             }
             catch (SystemException)
@@ -57,7 +56,7 @@ namespace LEInstaller
                     "LE Context Menu Installer",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
-                return;
+                return false;
             }
         }
 
@@ -67,6 +66,17 @@ namespace LEInstaller
             {
                 MessageBox.Show(this, "Sorry, Locale Emulator is only for Windows 7, 8/8.1 and 10.",
                     "OS Outdated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+
+                Environment.Exit(0);
+            }
+
+            if (!Environment.Is64BitOperatingSystem)
+            {
+                MessageBox.Show(this,
+                    "The native Locale Emulator context-menu extension requires 64-bit Windows.",
+                    "Unsupported Windows Architecture",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
 
@@ -83,14 +93,14 @@ namespace LEInstaller
             }
 
             DeleteOldFiles();
-            ReplaceDll();
 
             AddShieldToButton(buttonInstallAllUsers);
             AddShieldToButton(buttonUninstallAllUsers);
 
             buttonUninstall.Enabled = ShellExtensionManager.IsInstalled(false);
             buttonUninstallAllUsers.Enabled = ShellExtensionManager.IsInstalled(true);
-            buttonEditGlobal.Enabled = ShellExtensionManager.IsInstalled(true) || ShellExtensionManager.IsInstalled(false);
+            buttonEditGlobal.Enabled = ShellExtensionManager.IsInstalled(true) ||
+                                       ShellExtensionManager.IsInstalled(false);
 
             switch (cmdMode)
             {
@@ -107,13 +117,14 @@ namespace LEInstaller
 
         private void buttonInstall_Click(object sender, EventArgs e)
         {
-            DoRegister(false);
+            if (!DoRegister(false))
+                return;
 
             NotifyShell();
 
             MessageBox.Show(this, "Install finished. Right click any executable and enjoy :)\r\n" +
                             "\r\n" +
-                            "PS: A reboot (or restart of \"explorer.exe\") is required if you are upgrading from an old version.",
+                            "Restart \"explorer.exe\" if the menu does not appear.",
                 "LE Context Menu Installer",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
@@ -131,21 +142,24 @@ namespace LEInstaller
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);*/
                 
-                RunAsAdmin("--InstallAll");
+                if (RunAsAdmin("--InstallAll"))
+                    Environment.Exit(0);
                 return;
             }
 
-            DoRegister(true);
+            if (!DoRegister(true))
+                return;
 
             NotifyShell();
 
             MessageBox.Show(this, "Install finished. Right click any executable and enjoy :)\r\n" +
                             "\r\n" +
-                            "PS: A reboot (or restart of \"explorer.exe\") is required if you are upgrading from an old version.",
+                            "Restart \"explorer.exe\" if the menu does not appear.",
                 "LE Context Menu Installer",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
 
+            buttonUninstall.Enabled = false;
             buttonUninstallAllUsers.Enabled = true;
             buttonEditGlobal.Enabled = true;
         }
@@ -173,7 +187,8 @@ namespace LEInstaller
 
         private void buttonUninstall_Click(object sender, EventArgs e)
         {
-            DoUnRegister(false);
+            if (!DoUnRegister(false))
+                return;
 
             NotifyShell();
 
@@ -197,11 +212,13 @@ namespace LEInstaller
                     MessageBoxIcon.Error);*/
 
                 
-                RunAsAdmin("--UninstallAll");
+                if (RunAsAdmin("--UninstallAll"))
+                    Environment.Exit(0);
                 return;
             }
 
-            DoUnRegister(true);
+            if (!DoUnRegister(true))
+                return;
 
             NotifyShell();
 
@@ -220,59 +237,37 @@ namespace LEInstaller
             Environment.Exit(0);
         }
 
-        private void DoRegister(bool allUsers)
+        private bool DoRegister(bool allUsers)
         {
             try
             {
-                if (!allUsers)
-                    OverrideHKCR();
+                if (!ReplaceDll())
+                    return false;
 
-                var rs = new RegistrationServices();
-                rs.RegisterAssembly(Assembly.LoadFrom(Path.Combine(crtDir, @"LEContextMenuHandler.dll")),
-                    AssemblyRegistrationFlags.SetCodeBase);
-
-                ShellExtensionManager.RegisterShellExtContextMenuHandler(allUsers);
-
-                if (!allUsers)
-                    OverrideHKCR(true);
+                ShellExtensionManager.RegisterShellExtContextMenuHandler(
+                    allUsers,
+                    Path.Combine(crtDir, ShellExtensionManager.NativeDllName));
+                return true;
             }
             catch (Exception e)
             {
                 MessageBox.Show(this, e.Message + "\r\n\r\n" + e.StackTrace);
+                return false;
             }
         }
 
-        private void DoUnRegister(bool allUsers)
+        private bool DoUnRegister(bool allUsers)
         {
             try
             {
-                if (!allUsers)
-                    OverrideHKCR();
-
-                var rs = new RegistrationServices();
-                rs.UnregisterAssembly(Assembly.LoadFrom(Path.Combine(crtDir, @"LEContextMenuHandler.dll")));
-
                 ShellExtensionManager.UnregisterShellExtContextMenuHandler(allUsers);
-
-                if (!allUsers)
-                    OverrideHKCR(true);
+                return true;
             }
             catch (Exception e)
             {
                 MessageBox.Show(this, e.Message + "\r\n\r\n" + e.StackTrace);
+                return false;
             }
-        }
-
-        private void OverrideHKCR(bool restore = false)
-        {
-            UIntPtr HKEY_CLASSES_ROOT = Is64BitOS() ? new UIntPtr(0xFFFFFFFF80000000) : new UIntPtr(0x80000000);
-            UIntPtr HKEY_CURRENT_USER = Is64BitOS() ? new UIntPtr(0xFFFFFFFF80000001) : new UIntPtr(0x80000001);
-
-            // 0xF003F = KEY_ALL_ACCESS
-            UIntPtr key = UIntPtr.Zero;
-
-            RegOpenKeyEx(HKEY_CURRENT_USER, @"Software\Classes", 0, 0xF003F, out key);
-            RegOverridePredefKey(HKEY_CLASSES_ROOT, restore ? UIntPtr.Zero : key);
         }
 
         private void DeleteOldFiles()
@@ -291,41 +286,69 @@ namespace LEInstaller
 
         private bool ReplaceDll()
         {
-            var dllPath1 = Path.Combine(crtDir, @"LEContextMenuHandler.dll");
-            var dllPath2 = Path.Combine(crtDir, @"LECommonLibrary.dll");
+            return ReplaceFile(
+                       Path.Combine(crtDir, ShellExtensionManager.NativeDllName),
+                       Resources.LEContextMenuHandler) &&
+                   ReplaceFile(
+                       Path.Combine(crtDir, @"LECommonLibrary.dll"),
+                       Resources.LECommonLibrary);
+        }
 
-            // try delete old files. If failed, rename them
+        private bool ReplaceFile(string path, byte[] content)
+        {
+            string temporaryPath = path + "." + Guid.NewGuid() + ".installer.new";
+            string backupPath = null;
+
             try
             {
-                File.Delete(dllPath1);
-                File.Delete(dllPath2);
-            }
-            catch (Exception)
-            {
+                // Write the complete replacement before touching the installed file.
+                File.WriteAllBytes(temporaryPath, content);
+
+                if (File.Exists(path))
+                {
+                    backupPath = Path.Combine(crtDir, $"{Guid.NewGuid()}.installer.bak");
+                    File.Move(path, backupPath);
+                }
+
                 try
                 {
-                    File.Move(dllPath1, $"{Guid.NewGuid()}.installer.bak");
-                    File.Move(dllPath2, $"{Guid.NewGuid()}.installer.bak");
+                    File.Move(temporaryPath, path);
                 }
-                catch (Exception ee)
+                catch
                 {
-                    MessageBox.Show(this, ee.Message + "\r\nPlease try rebooting your PC.");
-                    return false;
+                    if (backupPath != null && !File.Exists(path) && File.Exists(backupPath))
+                        File.Move(backupPath, path);
+                    throw;
                 }
-            }
 
-            // Write new files
-            try
-            {
-                File.WriteAllBytes(dllPath1, Resources.LEContextMenuHandler);
-                File.WriteAllBytes(dllPath2, Resources.LECommonLibrary);
-
+                if (backupPath != null)
+                {
+                    try
+                    {
+                        File.Delete(backupPath);
+                    }
+                    catch
+                    {
+                        // A loaded DLL is removed by DeleteOldFiles after Explorer restarts.
+                    }
+                }
                 return true;
             }
             catch (Exception e)
             {
                 MessageBox.Show(this, e.Message + "\r\nPlease try install/uninstall again.");
                 return false;
+            }
+            finally
+            {
+                try
+                {
+                    if (File.Exists(temporaryPath))
+                        File.Delete(temporaryPath);
+                }
+                catch
+                {
+                }
             }
         }
 
@@ -372,32 +395,6 @@ namespace LEInstaller
             return wp.IsInRole(WindowsBuiltInRole.Administrator);
         }
 
-        private static bool Is64BitOS()
-        {
-            //The code below is from http://1code.codeplex.com/SourceControl/changeset/view/39074#842775
-            //which is under the Microsoft Public License: http://www.microsoft.com/opensource/licenses.mspx#Ms-PL.
-
-            if (UIntPtr.Size == 8) // 64-bit programs run only on Win64
-            {
-                return true;
-            }
-            // Detect whether the current process is a 32-bit process 
-            // running on a 64-bit system.
-            bool flag;
-            return DoesWin32MethodExist("kernel32.dll", "IsWow64Process") &&
-                   IsWow64Process(GetCurrentProcess(), out flag) && flag;
-        }
-
-        private static bool DoesWin32MethodExist(string moduleName, string methodName)
-        {
-            var moduleHandle = GetModuleHandle(moduleName);
-            if (moduleHandle == UIntPtr.Zero)
-            {
-                return false;
-            }
-            return GetProcAddress(moduleHandle, methodName) != UIntPtr.Zero;
-        }
-
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern int DeleteFile(string name);
 
@@ -406,29 +403,6 @@ namespace LEInstaller
 
         [DllImport("shell32.dll", SetLastError = true)]
         private static extern void SHChangeNotify(uint wEventId, ushort uFlags, IntPtr dwItem1, IntPtr dwItem2);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern UIntPtr GetCurrentProcess();
-
-        [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
-        private static extern UIntPtr GetModuleHandle(string moduleName);
-
-        [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-        private static extern UIntPtr GetProcAddress(UIntPtr hModule, [MarshalAs(UnmanagedType.LPStr)] string procName);
-
-        [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool IsWow64Process(UIntPtr hProcess, out bool wow64Process);
-
-        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
-        private static extern int RegOpenKeyEx(UIntPtr hKey, string subKey, int ulOptions, uint samDesired,
-            out UIntPtr hkResult);
-
-        [DllImport("advapi32.dll", SetLastError = true)]
-        private static extern int RegOverridePredefKey(UIntPtr hKey, UIntPtr hNewKey);
-
-        [DllImport("advapi32.dll", SetLastError = true)]
-        public static extern int RegCloseKey(UIntPtr hKey);
 
         [DllImport("user32.dll", SetLastError = true)]
         static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);

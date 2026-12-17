@@ -9,9 +9,8 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>LEInstaller</RootNamespace>
     <AssemblyName>LEInstaller</AssemblyName>
-    <TargetFrameworkVersion>v4.0</TargetFrameworkVersion>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
-    <TargetFrameworkProfile>Client</TargetFrameworkProfile>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
@@ -100,12 +99,14 @@
   <ItemGroup>
     <Content Include="icon.ico" />
     <None Include="Resources\LECommonLibrary.dll" />
-    <None Include="Resources\LEContextMenuHandler.dll" />
+    <None Include="Resources\LEContextMenuHandlerNative.dll" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\LEContextMenuHandler\LEContextMenuHandler.csproj">
+    <ProjectReference Include="..\LEContextMenuHandlerNative\LEContextMenuHandler.vcxproj">
       <Project>{0041073D-2FA7-4B35-B904-9C606C89C8CD}</Project>
       <Name>LEContextMenuHandler</Name>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <SetPlatform>Platform=x64</SetPlatform>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

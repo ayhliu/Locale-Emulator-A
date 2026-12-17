@@ -1,0 +1,15 @@
+#pragma once
+
+#define IDB_PURPLE 101
+#define IDB_GRAY 102
+#define IDB_BLUE 103
+#define IDB_YELLOW 104
+#define IDB_PURPLE_200 105
+#define IDB_GRAY_200 106
+#define IDB_BLUE_200 107
+#define IDB_YELLOW_200 108
+
+#define IDS_RUN_DEFAULT 201
+#define IDS_SUBMENU 202
+#define IDS_MANAGE_APP 203
+#define IDS_MANAGE_ALL 204
