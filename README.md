@@ -34,6 +34,7 @@ After you translated the above files into your language, please inform me by cre
  5. Clone and build the core libraries: https://github.com/xupefei/Locale-Emulator-Core
  6. Copy LoaderDll.dll and LocaleEmulator.dll from Locale-Emulator-Core to Locale-Emulator build folder.
 
+## Build Command ##
 ```powershell
 msbuild .\LocaleEmulator.sln /t:Rebuild /p:Configuration=Release /p:DebugType=none /p:DebugSymbols=false /p:Deterministic=true
 ```

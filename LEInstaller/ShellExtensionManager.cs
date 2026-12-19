@@ -6,7 +6,7 @@ namespace LEInstaller
 {
     internal static class ShellExtensionManager
     {
-        internal const string NativeDllName = "LEContextMenuHandlerNative.dll";
+        internal const string NativeDllName = "LEContextMenuHandler.dll";
 
         private const string ClassId = "{C52B9871-E5E9-41FD-B84D-C5ACADBEC7AE}";
         private const string FriendlyName = "LocaleEmulator.LEContextMenuHandler Class";

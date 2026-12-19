@@ -44,7 +44,7 @@
   <PropertyGroup>
     <OutDir>$(ProjectDir)..\Build\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)..\Build\obj\$(ProjectName)\$(Configuration)\</IntDir>
-    <TargetName>LEContextMenuHandlerNative</TargetName>
+    <TargetName>LEContextMenuHandler</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
@@ -109,6 +109,6 @@
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ProjectDir)..\LEInstaller\Resources" SkipUnchangedFiles="true" />
   </Target>
   <ItemGroup>
-    <LanguageFiles Include="$(ProjectDir)..\LEContextMenuHandler\Lang\*.xml" />
+    <LanguageFiles Include="$(ProjectDir)Lang\*.xml" />
   </ItemGroup>
 </Project>

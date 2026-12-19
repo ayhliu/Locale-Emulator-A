@@ -1,4 +1,4 @@
-LIBRARY "LEContextMenuHandlerNative"
+LIBRARY "LEContextMenuHandler"
 
 EXPORTS
     DllCanUnloadNow PRIVATE

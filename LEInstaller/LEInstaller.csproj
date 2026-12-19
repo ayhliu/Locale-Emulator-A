@@ -102,10 +102,10 @@
   <ItemGroup>
     <Content Include="icon.ico" />
     <None Include="Resources\LECommonLibrary.dll" />
-    <None Include="Resources\LEContextMenuHandlerNative.dll" />
+    <None Include="Resources\LEContextMenuHandler.dll" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\LEContextMenuHandlerNative\LEContextMenuHandler.vcxproj">
+    <ProjectReference Include="..\LEContextMenuHandler\LEContextMenuHandler.vcxproj">
       <Project>{0041073D-2FA7-4B35-B904-9C606C89C8CD}</Project>
       <Name>LEContextMenuHandler</Name>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
